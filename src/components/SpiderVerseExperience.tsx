@@ -125,7 +125,7 @@ export function SpiderVerseExperience() {
           <div
             className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-start justify-center"
             style={{
-              height: 'calc(var(--app-safe-top) + 42px)',
+              height: 'var(--showcase-header)',
               paddingTop: 'calc(var(--app-safe-top) + 8px)',
             }}
           >
@@ -135,7 +135,7 @@ export function SpiderVerseExperience() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1, duration: 0.55, ease: [0.32, 0.72, 0, 1] }}
               style={{
-                letterSpacing: '3.96px',
+                letterSpacing: '2.8px',
                 backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #d21b1c 100%)',
                 WebkitBackgroundClip: 'text',
                 backgroundClip: 'text',
@@ -144,15 +144,18 @@ export function SpiderVerseExperience() {
                   'drop-shadow(0px 4px 4px rgba(0,0,0,0.9)) drop-shadow(0px 4px 4px rgba(255,0,0,0.33))',
               }}
             >
-              <span className="block text-[20px] leading-none">Here&apos;s your</span>
-              <span className="block text-[24px] leading-none">Spider-Verse!</span>
+              <span className="block text-[17px] leading-tight md:text-[20px]">Here&apos;s your</span>
+              <span className="block text-[21px] leading-tight md:text-[24px]">Spider-Verse!</span>
             </motion.h1>
           </div>
 
           {/* Reserved bottom band — meta + quote + CTA */}
-          <div className="absolute inset-x-0 bottom-0 z-50 flex h-[180px] flex-col items-center justify-start px-5 pt-1 pb-[var(--app-safe-bottom)]">
+          <div
+            className="absolute inset-x-0 bottom-0 z-50 flex flex-col items-center justify-end gap-2 px-4 pb-[max(var(--app-safe-bottom),8px)] pt-2 md:gap-3 md:px-5"
+            style={{ height: 'var(--showcase-footer)' }}
+          >
             <motion.div
-              className="pointer-events-none max-w-[340px] text-center"
+              className="pointer-events-none max-w-[320px] text-center md:max-w-[340px]"
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2, duration: 0.65, ease: [0.32, 0.72, 0, 1] }}
@@ -164,7 +167,7 @@ export function SpiderVerseExperience() {
                 {selected.name}
               </h2>
               <p
-                className="font-saira mt-2 text-[12px] leading-[1.4] tracking-[0.02em] text-white/75 italic"
+                className="font-saira mt-1.5 text-[11px] leading-[1.35] tracking-[0.02em] text-white/75 italic md:mt-2 md:text-[12px]"
                 style={{
                   textShadow: `0 0 24px ${selected.accent}55`,
                 }}
@@ -172,7 +175,7 @@ export function SpiderVerseExperience() {
                 “{selected.quote}”
               </p>
             </motion.div>
-            <div className="pointer-events-auto mt-3 flex items-center justify-center">
+            <div className="pointer-events-auto flex shrink-0 items-center justify-center">
               <motion.button
                 type="button"
                 onClick={revealAgain}

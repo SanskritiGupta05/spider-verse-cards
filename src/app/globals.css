@@ -8,6 +8,9 @@
   /* Overridden inside .phone-screen for desktop mockup safe areas */
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Holographic showcase bands — card sits in the space between */
+  --showcase-header: calc(var(--app-safe-top) + 56px);
+  --showcase-footer: calc(var(--app-safe-bottom) + 176px);
 }
 
 @theme inline {
@@ -194,10 +197,19 @@ body {
 
 /* Real phones — fill the fixed viewport shell */
 @media (max-width: 767px) {
+  :root {
+    --showcase-header: calc(var(--app-safe-top) + 56px);
+    --showcase-footer: calc(var(--app-safe-bottom) + 168px);
+  }
+
   .spider-experience {
     height: 100% !important;
     width: 100% !important;
     min-height: 100dvh;
+  }
+
+  .showcase-card {
+    width: min(68vw, 252px, calc(100cqh * 292 / 439)) !important;
   }
 }
 

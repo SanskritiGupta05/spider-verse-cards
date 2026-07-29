@@ -288,12 +288,14 @@ function HeroReveal({
 
   return (
     <motion.div
-      className="absolute inset-x-0 z-40 flex min-h-0 items-center justify-center px-4 py-1"
+      className={`absolute inset-x-0 z-40 flex min-h-0 items-center justify-center px-3 ${
+        isHolo ? 'py-2' : 'py-1'
+      }`}
       initial={{ opacity: 0, top: 0, bottom: 0 }}
       animate={{
         opacity: 1,
-        top: isHolo ? 'calc(var(--app-safe-top) + 42px)' : 0,
-        bottom: isHolo ? 180 : 0,
+        top: isHolo ? 'var(--showcase-header)' : 0,
+        bottom: isHolo ? 'var(--showcase-footer)' : 0,
       }}
       transition={{
         opacity: { duration: 0.25, ease: appleEase, type: 'tween' },
@@ -402,11 +404,13 @@ function HeroReveal({
         />
 
         <div
-          className={`relative min-h-0 rounded-[18px] ${isHolo ? 'overflow-visible' : 'overflow-hidden'}`}
+          className={`showcase-card relative shrink-0 rounded-[18px] ${
+            isHolo ? 'overflow-visible' : 'overflow-hidden'
+          }`}
           style={
             isHolo
               ? {
-                  width: 'min(86vw, 320px, calc(100cqh * 292 / 439))',
+                  width: 'min(72vw, calc(100cqh * 292 / 439), 280px)',
                   height: 'auto',
                   maxHeight: '100%',
                   aspectRatio: '292 / 439',
