@@ -61,7 +61,7 @@ export function SpiderVerseExperience() {
     phase === 'holographic'
 
   return (
-    <main className="spider-experience relative h-svh w-full overflow-hidden bg-[#060101]">
+    <main className="spider-experience relative h-full min-h-0 w-full overflow-hidden bg-[#060101]">
       <Atmosphere
         intensify={phase === 'reveal' || phase === 'holographic' || phase === 'select'}
         tint={selected?.accent ?? '#d21b1c'}

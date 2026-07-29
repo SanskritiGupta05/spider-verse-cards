@@ -4,15 +4,16 @@ import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import Image from 'next/image'
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { RevealButton } from './RevealButton'
 
-const FRAME_W = 393
-const FRAME_H = 852
+/** Matches PhoneFrame canvas — one artboard size everywhere */
+const FRAME_W = 390
+const FRAME_H = 844
 
 type LandingStageProps = {
   onReveal: () => void
@@ -22,20 +23,28 @@ type LandingStageProps = {
 export function LandingStage({ onReveal, exiting }: LandingStageProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
+  const [inPhoneStage, setInPhoneStage] = useState(false)
   const pointerX = useMotionValue(0)
   const swayX = useSpring(pointerX, { stiffness: 40, damping: 12, mass: 0.6 })
   const spiderRotate = useTransform(swayX, [-40, 40], [-7, 7])
   const spiderX = useTransform(swayX, [-40, 40], [-8, 8])
   const threadRotate = useTransform(swayX, [-40, 40], [-2.5, 2.5])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = containerRef.current
     if (!el) return
+
+    const inStage = !!el.closest('.phone-screen-stage')
+    setInPhoneStage(inStage)
+
+    if (inStage) {
+      setScale(1)
+      return
+    }
 
     const update = () => {
       const { width, height } = el.getBoundingClientRect()
       if (width <= 0 || height <= 0) return
-      // Fit the Figma artboard to the host (full screen OR phone screen)
       setScale(Math.min(width / FRAME_W, height / FRAME_H))
     }
 
@@ -60,7 +69,9 @@ export function LandingStage({ onReveal, exiting }: LandingStageProps) {
   return (
     <motion.div
       ref={containerRef}
-      className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-[#060101]"
+      className={`absolute inset-0 z-20 overflow-hidden bg-[#060101] ${
+        inPhoneStage ? '' : 'flex items-center justify-center'
+      }`}
       onPointerMove={onMove}
       initial={{ opacity: 1 }}
       animate={
@@ -70,15 +81,18 @@ export function LandingStage({ onReveal, exiting }: LandingStageProps) {
       }
       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Fixed Figma artboard 393×852, scaled to viewport */}
       <div
-        className="relative shrink-0 overflow-hidden"
-        style={{
-          width: FRAME_W,
-          height: FRAME_H,
-          transform: `scale(${scale})`,
-          transformOrigin: 'center center',
-        }}
+        className={`relative overflow-hidden ${inPhoneStage ? 'absolute inset-0' : 'shrink-0'}`}
+        style={
+          inPhoneStage
+            ? undefined
+            : {
+                width: FRAME_W,
+                height: FRAME_H,
+                transform: `scale(${scale})`,
+                transformOrigin: 'center center',
+              }
+        }
       >
         {/* Background texture — Figma 25:250 */}
         <div
@@ -133,7 +147,6 @@ export function LandingStage({ onReveal, exiting }: LandingStageProps) {
           }
         >
           <div className="absolute left-1/2 top-[78%] h-8 w-20 -translate-x-1/2 rounded-full bg-black/50 blur-lg" />
-          {/* Crop matches Figma image transform */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <Image
               src="/assets/ui/spider.png"

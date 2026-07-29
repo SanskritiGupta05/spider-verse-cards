@@ -47,7 +47,7 @@ function PhoneScreenStage({ children }: { children: ReactNode }) {
       className="phone-screen-stage absolute inset-0 flex items-center justify-center overflow-hidden"
     >
       <div
-        className="relative shrink-0 overflow-hidden"
+        className="relative flex shrink-0 flex-col overflow-hidden"
         style={{
           width: DESIGN_W,
           height: DESIGN_H,
@@ -95,7 +95,9 @@ export function PhoneFrame({ children }: PhoneFrameProps) {
   }, [])
 
   if (!showFrame) {
-    return <>{children}</>
+    return (
+      <div className="h-[100svh] w-full overflow-hidden">{children}</div>
+    )
   }
 
   const screenStyle = {
