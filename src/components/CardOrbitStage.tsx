@@ -68,7 +68,8 @@ export function CardOrbitStage({
     phase === 'enter' || phase === 'orbit' || phase === 'select'
   const showHero = phase === 'select' || phase === 'reveal'
   const shuffling = phase === 'enter' || phase === 'orbit'
-  const showRays = showOrbitCards || showHero || phase === 'holographic'
+  const showRays = showOrbitCards || showHero
+  // ShowcaseScreen owns rays/gradient during holographic to avoid stacking artifacts
 
   useEffect(() => {
     if (phase !== 'enter') return
@@ -142,20 +143,11 @@ export function CardOrbitStage({
       <motion.div
         className="pointer-events-none absolute inset-0"
         animate={{
-          opacity:
-            phase === 'holographic' ? 0.9 : showHero ? 0.45 : shuffling ? 0.22 : 0,
+          opacity: showHero ? 0.45 : shuffling ? 0.22 : 0,
         }}
         transition={{ duration: 0.6, ease: appleEase, type: 'tween' }}
         style={{
-          background:
-            phase === 'holographic'
-              ? `
-            radial-gradient(ellipse 75% 60% at 50% 42%, ${theme}55 0%, transparent 62%),
-            radial-gradient(ellipse 55% 45% at 25% 65%, ${themeSecondary}40 0%, transparent 55%),
-            radial-gradient(ellipse 50% 40% at 75% 35%, ${theme}30 0%, transparent 50%),
-            radial-gradient(ellipse 90% 50% at 50% 100%, ${themeSecondary}28 0%, transparent 55%)
-          `
-              : `
+          background: `
             radial-gradient(ellipse 70% 55% at 50% 48%, ${theme}22 0%, transparent 62%),
             radial-gradient(ellipse 50% 40% at 30% 55%, ${themeSecondary}14 0%, transparent 55%),
             radial-gradient(ellipse 45% 35% at 70% 45%, ${theme}12 0%, transparent 50%)
@@ -198,7 +190,7 @@ export function CardOrbitStage({
             className="absolute inset-0 transition-[background,opacity] duration-700"
             style={{
               background: `linear-gradient(180deg, ${theme} 0%, ${themeSecondary} 50%, ${theme} 100%)`,
-              opacity: phase === 'holographic' ? 0.72 : shuffling ? 0.38 : 0.55,
+              opacity: phase === 'holographic' ? 0.55 : shuffling ? 0.38 : 0.55,
               WebkitMaskImage: 'url(/assets/ui/sunburst.svg)',
               maskImage: 'url(/assets/ui/sunburst.svg)',
               WebkitMaskSize: 'cover',

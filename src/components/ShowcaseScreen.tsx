@@ -19,27 +19,64 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
     >
-      {/* Soft accent bloom — keeps screen transparent so sunburst rays show through */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        aria-hidden
-        style={{
-          background: `
-            radial-gradient(ellipse 55% 42% at 50% 45%, ${card.accent}33 0%, transparent 70%),
-            radial-gradient(ellipse 40% 30% at 30% 60%, ${secondary}22 0%, transparent 65%)
-          `,
-        }}
-      />
-      <motion.div
-        className="pointer-events-none absolute left-1/2 top-[44%] h-[min(52vh,420px)] w-[min(70vw,280px)] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
-        aria-hidden
-        style={{ background: card.accent }}
-        initial={{ opacity: 0, scale: 0.85 }}
-        animate={{ opacity: 0.32, scale: 1 }}
-        transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
-      />
+      {/* Showcase atmosphere: soft accent wash + rotating sunburst rays */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `
+              radial-gradient(ellipse 72% 55% at 50% 42%, ${card.accent}44 0%, transparent 62%),
+              radial-gradient(ellipse 50% 40% at 22% 72%, ${secondary}30 0%, transparent 55%),
+              radial-gradient(ellipse 48% 36% at 78% 28%, ${card.accent}22 0%, transparent 52%)
+            `,
+          }}
+        />
 
-      <header className="showcase-screen__header shrink-0">
+        <motion.div
+          className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2"
+          style={{
+            width: 'max(180vmax, 160vh)',
+            height: 'max(180vmax, 160vh)',
+          }}
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1.06, rotate: 360 }}
+          transition={{
+            opacity: { duration: 0.45 },
+            scale: { duration: 0.8, ease: [0.32, 0.72, 0, 1] },
+            rotate: { duration: 48, ease: 'linear', repeat: Infinity },
+          }}
+        >
+          <div
+            className="absolute inset-[-4%] rounded-full blur-2xl"
+            style={{
+              background: `radial-gradient(circle, ${card.accent}40 0%, transparent 62%)`,
+              opacity: 0.4,
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(180deg, ${card.accent} 0%, ${secondary} 50%, ${card.accent} 100%)`,
+              opacity: 0.68,
+              WebkitMaskImage: 'url(/assets/ui/sunburst.svg)',
+              maskImage: 'url(/assets/ui/sunburst.svg)',
+              WebkitMaskSize: 'cover',
+              maskSize: 'cover',
+              WebkitMaskRepeat: 'no-repeat',
+              maskRepeat: 'no-repeat',
+              WebkitMaskPosition: 'center',
+              maskPosition: 'center',
+            }}
+          />
+        </motion.div>
+
+        <div
+          className="absolute left-1/2 top-[44%] h-[min(48vh,380px)] w-[min(62vw,240px)] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+          style={{ background: card.accent, opacity: 0.2 }}
+        />
+      </div>
+
+      <header className="showcase-screen__header relative z-10 shrink-0">
         <motion.h1
           className="font-saira text-center font-semibold uppercase"
           initial={{ opacity: 0, y: -10 }}
@@ -64,7 +101,7 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
         </motion.h1>
       </header>
 
-      <div className="showcase-screen__card">
+      <div className="showcase-screen__card relative z-10">
         <motion.div
           className="showcase-card-wrap"
           initial={{ opacity: 0, scale: 0.94, y: 8 }}
@@ -75,7 +112,7 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
         </motion.div>
       </div>
 
-      <footer className="showcase-screen__footer shrink-0">
+      <footer className="showcase-screen__footer relative z-10 shrink-0">
         <motion.div
           className="showcase-screen__meta"
           initial={{ opacity: 0, y: 10 }}

@@ -246,8 +246,8 @@ body {
   align-items: center;
   justify-content: center;
   overflow: visible;
-  /* Gutter so 3D tilt / drop-shadow aren't clipped by parents */
-  padding-block: clamp(18px, 2.5vh, 28px);
+  /* Gutter so 3D tilt isn't clipped; keep bottom clear of footer text */
+  padding-block: clamp(12px, 2vh, 20px) clamp(16px, 2.4vh, 24px);
   padding-inline: clamp(18px, 4vw, 28px);
 }
 
@@ -263,6 +263,7 @@ body {
   min-height: 0;
   overflow: visible;
   background: transparent;
+  isolation: isolate;
 }
 
 .phone-screen-stage .showcase-card-wrap {

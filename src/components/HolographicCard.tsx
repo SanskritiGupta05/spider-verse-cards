@@ -94,16 +94,20 @@ export function HolographicCard({
         transformPerspective: 1100,
         transformStyle: 'preserve-3d',
         willChange: 'transform',
-        // Soft shadow that tilts with the card (avoids a flat ghost plate behind it)
-        filter: interactive
-          ? `drop-shadow(0 18px 24px rgba(0,0,0,0.5)) drop-shadow(0 0 22px ${card.accent}55)`
-          : undefined,
       }}
       onPointerMove={onMove}
       onPointerLeave={interactive ? reset : undefined}
     >
       {/* Clip/radius on the face only — outer wrapper stays visible so tilt isn't cropped */}
-      <div className="absolute inset-0 overflow-hidden rounded-[16px]">
+      <div
+        className="absolute inset-0 overflow-hidden rounded-[16px]"
+        style={{
+          // box-shadow avoids Safari drop-shadow “ghost card” under the art
+          boxShadow: interactive
+            ? `0 18px 36px rgba(0,0,0,0.55), 0 0 28px ${card.accent}44`
+            : undefined,
+        }}
+      >
         <Image
           src={card.src}
           alt={`${card.name} collectible card`}
