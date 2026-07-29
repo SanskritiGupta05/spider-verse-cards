@@ -11,6 +11,7 @@ import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from 'rea
 import type { SpiderCard } from '@/data/cards'
 
 const MAX_TILT = 12
+const MAX_TILT_FILL = 10
 const SPRING = { stiffness: 150, damping: 18, mass: 0.5 }
 
 type HolographicCardProps = {
@@ -53,6 +54,8 @@ export function HolographicCard({
   const iridescent = useMotionTemplate`conic-gradient(from ${conic}deg at ${foilShift}, rgba(255,60,90,0.35), rgba(80,180,255,0.3), rgba(255,200,80,0.28), rgba(180,80,255,0.3), rgba(255,60,90,0.35))`
   const specular = useMotionTemplate`radial-gradient(circle at ${lightX}% ${lightY}%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.25) 22%, transparent 55%)`
 
+  const maxTilt = fillParent ? MAX_TILT_FILL : MAX_TILT
+
   const reset = useCallback(() => {
     rotateX.set(0)
     rotateY.set(0)
@@ -69,13 +72,13 @@ export function HolographicCard({
       const py = (e.clientY - rect.top) / rect.height
       const nx = Math.min(1, Math.max(0, px))
       const ny = Math.min(1, Math.max(0, py))
-      rotateY.set((nx * 2 - 1) * MAX_TILT)
-      rotateX.set(-(ny * 2 - 1) * MAX_TILT)
+      rotateY.set((nx * 2 - 1) * maxTilt)
+      rotateX.set(-(ny * 2 - 1) * maxTilt)
       lightX.set(nx * 100)
       lightY.set(ny * 100)
       glare.set(0.45 + Math.hypot(nx - 0.5, ny - 0.5) * 0.9)
     },
-    [glare, interactive, lightX, lightY, rotateX, rotateY],
+    [glare, interactive, lightX, lightY, maxTilt, rotateX, rotateY],
   )
 
   return (
@@ -85,7 +88,7 @@ export function HolographicCard({
       style={{
         width: fillParent ? '100%' : 292 * scale,
         height: fillParent ? '100%' : undefined,
-        aspectRatio: fillParent ? undefined : '292 / 439',
+        aspectRatio: fillParent ? undefined : '680 / 1024',
         rotateX: interactive ? rotateX : 0,
         rotateY: interactive ? rotateY : 0,
         transformPerspective: 1100,
@@ -99,13 +102,14 @@ export function HolographicCard({
       onPointerMove={onMove}
       onPointerLeave={interactive ? reset : undefined}
     >
-      <div className="absolute inset-0 overflow-hidden rounded-[18px]">
+      {/* Clip/radius on the face only — outer wrapper stays visible so tilt isn't cropped */}
+      <div className="absolute inset-0 overflow-hidden rounded-[16px]">
         <Image
           src={card.src}
           alt={`${card.name} collectible card`}
           fill
           className="object-cover"
-          sizes="320px"
+          sizes="(max-width: 767px) 80vw, 336px"
           priority
           draggable={false}
         />
@@ -130,7 +134,7 @@ export function HolographicCard({
           }}
         />
         <div
-          className="pointer-events-none absolute inset-0 rounded-[18px]"
+          className="pointer-events-none absolute inset-0 rounded-[16px]"
           style={{
             boxShadow:
               'inset 0 0 0 1.5px rgba(255,255,255,0.28), inset 0 0 24px rgba(255,255,255,0.06)',

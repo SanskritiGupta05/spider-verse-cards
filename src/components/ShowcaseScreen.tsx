@@ -10,6 +10,8 @@ type ShowcaseScreenProps = {
 }
 
 export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
+  const secondary = card.accentSecondary ?? card.accent
+
   return (
     <motion.div
       className="showcase-screen absolute inset-0 z-50"
@@ -17,6 +19,26 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
     >
+      {/* Soft accent bloom — keeps screen transparent so sunburst rays show through */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        aria-hidden
+        style={{
+          background: `
+            radial-gradient(ellipse 55% 42% at 50% 45%, ${card.accent}33 0%, transparent 70%),
+            radial-gradient(ellipse 40% 30% at 30% 60%, ${secondary}22 0%, transparent 65%)
+          `,
+        }}
+      />
+      <motion.div
+        className="pointer-events-none absolute left-1/2 top-[44%] h-[min(52vh,420px)] w-[min(70vw,280px)] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+        aria-hidden
+        style={{ background: card.accent }}
+        initial={{ opacity: 0, scale: 0.85 }}
+        animate={{ opacity: 0.32, scale: 1 }}
+        transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }}
+      />
+
       <header className="showcase-screen__header shrink-0">
         <motion.h1
           className="font-saira text-center font-semibold uppercase"
@@ -44,12 +66,12 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
 
       <div className="showcase-screen__card">
         <motion.div
-          className="showcase-card-wrap relative"
+          className="showcase-card-wrap"
           initial={{ opacity: 0, scale: 0.94, y: 8 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ delay: 0.12, duration: 0.55, ease: [0.32, 0.72, 0, 1] }}
         >
-          <HolographicCard card={card} interactive fillParent className="h-full w-full" />
+          <HolographicCard card={card} interactive fillParent className="absolute inset-0" />
         </motion.div>
       </div>
 

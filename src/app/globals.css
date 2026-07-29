@@ -204,10 +204,11 @@ body {
 /* Holographic reveal — flex column, centered stack, one viewport */
 .showcase-screen {
   --showcase-gap: clamp(10px, 1.8vh, 16px);
-  --showcase-meta-gap: clamp(8px, 1.2vh, 12px);
+  --showcase-meta-gap: clamp(14px, 2vh, 20px);
   --showcase-pad-x: clamp(14px, 4vw, 22px);
   --showcase-pad-top: max(env(safe-area-inset-top, 0px), clamp(12px, 2vh, 18px));
   --showcase-pad-bottom: max(env(safe-area-inset-bottom, 0px), clamp(14px, 2.5vh, 22px));
+  --showcase-card-max-h: min(66dvh, 576px);
 
   display: flex;
   flex-direction: column;
@@ -227,33 +228,45 @@ body {
   max-height: 100%;
   --showcase-pad-top: var(--app-safe-top, 59px);
   --showcase-pad-bottom: var(--app-safe-bottom, 28px);
+  --showcase-card-max-h: 518px;
 }
 
 .showcase-screen__header {
   flex-shrink: 0;
   width: 100%;
   text-align: center;
+  padding-bottom: clamp(2px, 0.4vh, 4px);
 }
 
 .showcase-screen__card {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   display: flex;
   width: 100%;
+  min-height: 0;
   align-items: center;
   justify-content: center;
+  overflow: visible;
+  /* Gutter so 3D tilt / drop-shadow aren't clipped by parents */
+  padding-block: clamp(18px, 2.5vh, 28px);
+  padding-inline: clamp(18px, 4vw, 28px);
 }
 
 .showcase-card-wrap {
   position: relative;
-  width: min(78vw, 280px);
-  max-height: min(46dvh, 400px);
-  aspect-ratio: 292 / 439;
+  /* Leave side room for tilt inside overflow:hidden screen shells */
+  width: min(calc(100% - 8px), 340px, calc(var(--showcase-card-max-h) * 680 / 1024));
+  max-width: 100%;
   height: auto;
+  max-height: min(100%, var(--showcase-card-max-h));
+  aspect-ratio: 680 / 1024;
+  flex-shrink: 1;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
 }
 
 .phone-screen-stage .showcase-card-wrap {
-  width: min(250px, 68%);
-  max-height: min(360px, 44%);
+  width: min(calc(100% - 8px), 340px, calc(var(--showcase-card-max-h) * 680 / 1024));
 }
 
 .showcase-screen__footer {
@@ -264,21 +277,25 @@ body {
   gap: var(--showcase-meta-gap);
   width: 100%;
   max-width: 320px;
+  padding-top: clamp(2px, 0.4vh, 4px);
 }
 
 .showcase-screen__meta {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(4px, 0.7vh, 7px);
+  gap: clamp(6px, 1vh, 10px);
   text-align: center;
   width: 100%;
 }
 
 @media (max-width: 767px) {
+  .showcase-screen {
+    --showcase-card-max-h: min(64dvh, 547px);
+  }
+
   .showcase-card-wrap {
-    width: min(80vw, 268px);
-    max-height: min(44dvh, 380px);
+    width: min(calc(100% - 8px), 340px, calc(var(--showcase-card-max-h) * 680 / 1024));
   }
 }
 

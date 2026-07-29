@@ -34,7 +34,15 @@ export function Atmosphere({
       <div
         className="absolute inset-0 transition-[background] duration-700"
         style={{
-          background: `
+          background: intensify
+            ? `
+            radial-gradient(ellipse 70% 55% at 50% 40%, ${tint}55 0%, transparent 58%),
+            radial-gradient(ellipse 55% 45% at 18% 72%, ${secondary}38 0%, transparent 55%),
+            radial-gradient(ellipse 50% 40% at 82% 22%, ${tint}30 0%, transparent 50%),
+            radial-gradient(ellipse 95% 65% at 50% 100%, ${secondary}28 0%, transparent 52%),
+            #060101
+          `
+            : `
             radial-gradient(ellipse 65% 50% at 50% 42%, ${tint}28 0%, transparent 58%),
             radial-gradient(ellipse 50% 40% at 22% 70%, ${secondary}16 0%, transparent 55%),
             radial-gradient(ellipse 45% 35% at 80% 25%, ${tint}12 0%, transparent 50%),
@@ -50,8 +58,8 @@ export function Atmosphere({
           background: `radial-gradient(circle, ${tint} 0%, ${secondary}66 55%, transparent 72%)`,
         }}
         animate={{
-          opacity: intensify ? [0.12, 0.22, 0.12] : [0.08, 0.14, 0.08],
-          scale: intensify ? [1, 1.08, 1] : [1, 1.04, 1],
+          opacity: intensify ? [0.22, 0.38, 0.22] : [0.08, 0.14, 0.08],
+          scale: intensify ? [1, 1.12, 1] : [1, 1.04, 1],
         }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
       />
@@ -67,7 +75,7 @@ export function Atmosphere({
             height: p.size,
             background: p.id % 4 === 0 ? tint : '#ffffff',
             animation: `dust-float ${p.duration}s ease-in-out ${p.delay}s infinite`,
-            opacity: 0.28,
+            opacity: intensify ? 0.4 : 0.28,
           }}
         />
       ))}
@@ -77,8 +85,9 @@ export function Atmosphere({
       <div
         className="absolute inset-0"
         style={{
-          background:
-            'radial-gradient(ellipse 75% 70% at 50% 45%, transparent 35%, rgba(0,0,0,0.78) 100%)',
+          background: intensify
+            ? 'radial-gradient(ellipse 80% 75% at 50% 45%, transparent 42%, rgba(0,0,0,0.55) 100%)'
+            : 'radial-gradient(ellipse 75% 70% at 50% 45%, transparent 35%, rgba(0,0,0,0.78) 100%)',
           animation: 'vignette-breathe 5.5s ease-in-out infinite',
         }}
       />

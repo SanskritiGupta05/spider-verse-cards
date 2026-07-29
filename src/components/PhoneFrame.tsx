@@ -18,8 +18,8 @@ type PhoneFrameProps = {
 }
 
 /**
- * Scales children to a fixed mobile artboard that covers the phone screen.
- * Uses "cover" scaling so there are no top/bottom letterbox gaps.
+ * Scales children to a fixed mobile artboard that fits the phone screen.
+ * Keeps orbit radii, type, and banding identical to a real phone.
  */
 function PhoneScreenStage({ children }: { children: ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null)

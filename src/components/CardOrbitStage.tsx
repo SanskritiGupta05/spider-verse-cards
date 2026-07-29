@@ -68,6 +68,7 @@ export function CardOrbitStage({
     phase === 'enter' || phase === 'orbit' || phase === 'select'
   const showHero = phase === 'select' || phase === 'reveal'
   const shuffling = phase === 'enter' || phase === 'orbit'
+  const showRays = showOrbitCards || showHero || phase === 'holographic'
 
   useEffect(() => {
     if (phase !== 'enter') return
@@ -141,11 +142,20 @@ export function CardOrbitStage({
       <motion.div
         className="pointer-events-none absolute inset-0"
         animate={{
-          opacity: showHero ? 0.45 : shuffling ? 0.22 : 0,
+          opacity:
+            phase === 'holographic' ? 0.9 : showHero ? 0.45 : shuffling ? 0.22 : 0,
         }}
         transition={{ duration: 0.6, ease: appleEase, type: 'tween' }}
         style={{
-          background: `
+          background:
+            phase === 'holographic'
+              ? `
+            radial-gradient(ellipse 75% 60% at 50% 42%, ${theme}55 0%, transparent 62%),
+            radial-gradient(ellipse 55% 45% at 25% 65%, ${themeSecondary}40 0%, transparent 55%),
+            radial-gradient(ellipse 50% 40% at 75% 35%, ${theme}30 0%, transparent 50%),
+            radial-gradient(ellipse 90% 50% at 50% 100%, ${themeSecondary}28 0%, transparent 55%)
+          `
+              : `
             radial-gradient(ellipse 70% 55% at 50% 48%, ${theme}22 0%, transparent 62%),
             radial-gradient(ellipse 50% 40% at 30% 55%, ${themeSecondary}14 0%, transparent 55%),
             radial-gradient(ellipse 45% 35% at 70% 45%, ${theme}12 0%, transparent 50%)
@@ -161,14 +171,14 @@ export function CardOrbitStage({
         }}
         initial={{ opacity: 0, scale: 0.7 }}
         animate={{
-          opacity: showOrbitCards || showHero ? 1 : 0,
-          scale: phase === 'holographic' ? 1.05 : 1,
+          opacity: showRays ? 1 : 0,
+          scale: phase === 'holographic' ? 1.08 : 1,
         }}
         transition={appleSpring.gentle}
       >
         <motion.div
           className="relative h-full w-full"
-          animate={{ rotate: showOrbitCards || showHero ? 360 : 0 }}
+          animate={{ rotate: showRays ? 360 : 0 }}
           transition={{
             rotate: {
               duration: phase === 'holographic' ? 48 : 40,
@@ -181,14 +191,14 @@ export function CardOrbitStage({
             className="absolute inset-[-4%] rounded-full blur-2xl transition-[background] duration-700"
             style={{
               background: `radial-gradient(circle, ${theme}33 0%, transparent 62%)`,
-              opacity: phase === 'holographic' ? 0.35 : shuffling ? 0.3 : 0.4,
+              opacity: phase === 'holographic' ? 0.45 : shuffling ? 0.3 : 0.4,
             }}
           />
           <div
             className="absolute inset-0 transition-[background,opacity] duration-700"
             style={{
               background: `linear-gradient(180deg, ${theme} 0%, ${themeSecondary} 50%, ${theme} 100%)`,
-              opacity: phase === 'holographic' ? 0.5 : shuffling ? 0.38 : 0.55,
+              opacity: phase === 'holographic' ? 0.72 : shuffling ? 0.38 : 0.55,
               WebkitMaskImage: 'url(/assets/ui/sunburst.svg)',
               maskImage: 'url(/assets/ui/sunburst.svg)',
               WebkitMaskSize: 'cover',
@@ -391,17 +401,17 @@ function HeroReveal({
         />
 
         <div
-          className="relative shrink-0 overflow-hidden rounded-[18px]"
+          className="relative shrink-0 overflow-hidden rounded-[16px]"
           style={{
             width: 292 * 1.02,
             height: 'auto',
-            aspectRatio: '292 / 439',
+            aspectRatio: '680 / 1024',
             boxShadow: `0 32px 70px rgba(0,0,0,0.55), 0 0 60px ${card.accent}88`,
             transition: 'width 0.65s cubic-bezier(0.32, 0.72, 0, 1)',
           }}
         >
           <motion.div
-            className="absolute inset-0 overflow-hidden rounded-[18px]"
+            className="absolute inset-0 overflow-hidden rounded-[16px]"
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
           >
