@@ -8,9 +8,6 @@
   /* Overridden inside .phone-screen for desktop mockup safe areas */
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
-  /* Holographic showcase bands — card sits in the space between */
-  --showcase-header: calc(var(--app-safe-top) + 56px);
-  --showcase-footer: calc(var(--app-safe-bottom) + 176px);
 }
 
 @theme inline {
@@ -197,19 +194,91 @@ body {
 
 /* Real phones — fill the fixed viewport shell */
 @media (max-width: 767px) {
-  :root {
-    --showcase-header: calc(var(--app-safe-top) + 56px);
-    --showcase-footer: calc(var(--app-safe-bottom) + 168px);
-  }
-
   .spider-experience {
     height: 100% !important;
     width: 100% !important;
     min-height: 100dvh;
   }
+}
 
-  .showcase-card {
-    width: min(68vw, 252px, calc(100cqh * 292 / 439)) !important;
+/* Holographic reveal — flex column, centered stack, one viewport */
+.showcase-screen {
+  --showcase-gap: clamp(10px, 1.8vh, 16px);
+  --showcase-meta-gap: clamp(8px, 1.2vh, 12px);
+  --showcase-pad-x: clamp(14px, 4vw, 22px);
+  --showcase-pad-top: max(env(safe-area-inset-top, 0px), clamp(12px, 2vh, 18px));
+  --showcase-pad-bottom: max(env(safe-area-inset-bottom, 0px), clamp(14px, 2.5vh, 22px));
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding: var(--showcase-pad-top) var(--showcase-pad-x) var(--showcase-pad-bottom);
+  gap: var(--showcase-gap);
+  box-sizing: border-box;
+}
+
+/* Desktop iPhone mockup — respect canvas safe areas (Dynamic Island, home bar) */
+.phone-screen-stage .showcase-screen {
+  height: 100%;
+  max-height: 100%;
+  --showcase-pad-top: var(--app-safe-top, 59px);
+  --showcase-pad-bottom: var(--app-safe-bottom, 28px);
+}
+
+.showcase-screen__header {
+  flex-shrink: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.showcase-screen__card {
+  flex: 0 0 auto;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.showcase-card-wrap {
+  position: relative;
+  width: min(78vw, 280px);
+  max-height: min(46dvh, 400px);
+  aspect-ratio: 292 / 439;
+  height: auto;
+}
+
+.phone-screen-stage .showcase-card-wrap {
+  width: min(250px, 68%);
+  max-height: min(360px, 44%);
+}
+
+.showcase-screen__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--showcase-meta-gap);
+  width: 100%;
+  max-width: 320px;
+}
+
+.showcase-screen__meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, 0.7vh, 7px);
+  text-align: center;
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .showcase-card-wrap {
+    width: min(80vw, 268px);
+    max-height: min(44dvh, 380px);
   }
 }
 

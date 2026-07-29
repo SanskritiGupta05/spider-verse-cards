@@ -25,7 +25,6 @@ import {
   springStep,
   type CardMotionProfile,
 } from '@/lib/shufflePhysics'
-import { HolographicCard } from './HolographicCard'
 
 type CardOrbitStageProps = {
   phase: ExperiencePhase
@@ -67,8 +66,7 @@ export function CardOrbitStage({
 
   const showOrbitCards =
     phase === 'enter' || phase === 'orbit' || phase === 'select'
-  const showHero =
-    phase === 'select' || phase === 'reveal' || phase === 'holographic'
+  const showHero = phase === 'select' || phase === 'reveal'
   const shuffling = phase === 'enter' || phase === 'orbit'
 
   useEffect(() => {
@@ -284,23 +282,14 @@ function HeroReveal({
 }) {
   const isSelect = phase === 'select'
   const isReveal = phase === 'reveal'
-  const isHolo = phase === 'holographic'
 
   return (
     <motion.div
-      className={`absolute inset-x-0 z-40 flex min-h-0 items-center justify-center px-3 ${
-        isHolo ? 'py-2' : 'py-1'
-      }`}
+      className="absolute inset-x-0 z-40 flex min-h-0 items-center justify-center px-3 py-1"
       initial={{ opacity: 0, top: 0, bottom: 0 }}
-      animate={{
-        opacity: 1,
-        top: isHolo ? 'var(--showcase-header)' : 0,
-        bottom: isHolo ? 'var(--showcase-footer)' : 0,
-      }}
+      animate={{ opacity: 1, top: 0, bottom: 0 }}
       transition={{
         opacity: { duration: 0.25, ease: appleEase, type: 'tween' },
-        top: { duration: 0.65, ease: appleEase, type: 'tween' },
-        bottom: { duration: 0.65, ease: appleEase, type: 'tween' },
       }}
       style={{ perspective: 1600 }}
     >
@@ -368,18 +357,16 @@ function HeroReveal({
               }
         }
       >
-        {!isHolo && (
-          <motion.div
-            className="absolute -inset-14 rounded-[48px] blur-3xl"
-            style={{ background: card.accent }}
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{
-              opacity: isSelect ? 0.22 : 0.4,
-              scale: isReveal ? 1.1 : 1,
-            }}
-            transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
-          />
-        )}
+        <motion.div
+          className="absolute -inset-14 rounded-[48px] blur-3xl"
+          style={{ background: card.accent }}
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{
+            opacity: isSelect ? 0.22 : 0.4,
+            scale: isReveal ? 1.1 : 1,
+          }}
+          transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
+        />
 
         <motion.div
           className="pointer-events-none absolute left-1/2 top-1/2 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full"
@@ -404,30 +391,18 @@ function HeroReveal({
         />
 
         <div
-          className={`showcase-card relative shrink-0 rounded-[18px] ${
-            isHolo ? 'overflow-visible' : 'overflow-hidden'
-          }`}
-          style={
-            isHolo
-              ? {
-                  width: 'min(72vw, calc(100cqh * 292 / 439), 280px)',
-                  height: 'auto',
-                  maxHeight: '100%',
-                  aspectRatio: '292 / 439',
-                  transition: 'width 0.65s cubic-bezier(0.32, 0.72, 0, 1)',
-                }
-              : {
-                  width: 292 * 1.02,
-                  height: 'auto',
-                  aspectRatio: '292 / 439',
-                  boxShadow: `0 32px 70px rgba(0,0,0,0.55), 0 0 60px ${card.accent}88`,
-                  transition: 'width 0.65s cubic-bezier(0.32, 0.72, 0, 1)',
-                }
-          }
+          className="relative shrink-0 overflow-hidden rounded-[18px]"
+          style={{
+            width: 292 * 1.02,
+            height: 'auto',
+            aspectRatio: '292 / 439',
+            boxShadow: `0 32px 70px rgba(0,0,0,0.55), 0 0 60px ${card.accent}88`,
+            transition: 'width 0.65s cubic-bezier(0.32, 0.72, 0, 1)',
+          }}
         >
           <motion.div
             className="absolute inset-0 overflow-hidden rounded-[18px]"
-            animate={{ opacity: isHolo ? 0 : 1 }}
+            animate={{ opacity: 1 }}
             transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
           >
             <Image
@@ -455,16 +430,6 @@ function HeroReveal({
                 />
               )}
             </AnimatePresence>
-          </motion.div>
-
-          <motion.div
-            className="absolute inset-0"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: isHolo ? 1 : 0 }}
-            transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
-            style={{ pointerEvents: isHolo ? 'auto' : 'none' }}
-          >
-            <HolographicCard card={card} interactive={isHolo} fillParent />
           </motion.div>
         </div>
       </motion.div>

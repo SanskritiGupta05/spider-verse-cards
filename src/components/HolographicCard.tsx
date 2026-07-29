@@ -85,7 +85,7 @@ export function HolographicCard({
       style={{
         width: fillParent ? '100%' : 292 * scale,
         height: fillParent ? '100%' : undefined,
-        aspectRatio: '292 / 439',
+        aspectRatio: fillParent ? undefined : '292 / 439',
         rotateX: interactive ? rotateX : 0,
         rotateY: interactive ? rotateY : 0,
         transformPerspective: 1100,
