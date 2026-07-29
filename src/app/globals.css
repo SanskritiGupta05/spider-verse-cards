@@ -194,8 +194,9 @@ body {
 
 /* Framed app fills the fixed 390×844 canvas inside the phone */
 .phone-screen-stage .spider-experience {
-  height: 100% !important;
-  width: 100% !important;
+  width: 390px !important;
+  height: 844px !important;
   max-height: none;
   min-height: 0;
+  flex: none;
 }

@@ -82,7 +82,7 @@ export function LandingStage({ onReveal, exiting }: LandingStageProps) {
       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
     >
       <div
-        className={`relative overflow-hidden ${inPhoneStage ? 'absolute inset-0' : 'shrink-0'}`}
+        className={`overflow-hidden ${inPhoneStage ? 'relative h-full w-full' : 'relative shrink-0'}`}
         style={
           inPhoneStage
             ? undefined

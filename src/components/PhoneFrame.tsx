@@ -55,7 +55,7 @@ function PhoneScreenStage({ children }: { children: ReactNode }) {
           transformOrigin: 'center center',
         }}
       >
-        {children}
+        <div className="relative h-full w-full overflow-hidden">{children}</div>
       </div>
     </div>
   )
