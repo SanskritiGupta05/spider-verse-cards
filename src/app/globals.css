@@ -192,7 +192,16 @@ body {
   }
 }
 
-/* Framed app fills the fixed 390×844 canvas inside the phone */
+/* Real phones — fill the fixed viewport shell */
+@media (max-width: 767px) {
+  .spider-experience {
+    height: 100% !important;
+    width: 100% !important;
+    min-height: 100dvh;
+  }
+}
+
+/* Desktop mockup — fixed artboard inside phone screen */
 .phone-screen-stage .spider-experience {
   width: 390px !important;
   height: 844px !important;

@@ -45,7 +45,8 @@ export function LandingStage({ onReveal, exiting }: LandingStageProps) {
     const update = () => {
       const { width, height } = el.getBoundingClientRect()
       if (width <= 0 || height <= 0) return
-      setScale(Math.min(width / FRAME_W, height / FRAME_H))
+      // Cover the viewport — no top/bottom letterbox on real phones
+      setScale(Math.max(width / FRAME_W, height / FRAME_H))
     }
 
     update()

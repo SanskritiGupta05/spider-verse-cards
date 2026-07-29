@@ -97,7 +97,7 @@ export function PhoneFrame({ children }: PhoneFrameProps) {
 
   if (!showFrame) {
     return (
-      <div className="h-[100svh] w-full overflow-hidden">{children}</div>
+      <div className="fixed inset-0 w-full overflow-hidden">{children}</div>
     )
   }
 
