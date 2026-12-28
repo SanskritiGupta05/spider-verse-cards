@@ -20,7 +20,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#060101',
+  themeColor: [
+    { media: '(max-width: 767px)', color: '#060101' },
+    { media: '(min-width: 768px)', color: '#ffffff' },
+  ],
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -35,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${saira.variable} ${kalam.variable} h-full`}>
-      <body className="min-h-full overflow-hidden bg-[#060101] antialiased">
+      <body className="min-h-full overflow-hidden antialiased">
         {children}
       </body>
     </html>

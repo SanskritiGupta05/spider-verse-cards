@@ -2,14 +2,12 @@
 
 import {
   AnimatePresence,
+  animate,
   motion,
-  useMotionTemplate,
   useMotionValue,
-  useSpring,
-  type MotionValue,
 } from 'framer-motion'
 import Image from 'next/image'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { CARDS, type ExperiencePhase, type SpiderCard } from '@/data/cards'
 import { appleEase, appleSpring } from '@/lib/motion'
 import {
@@ -24,122 +22,234 @@ import {
   spinEnergy,
   springStep,
   type CardMotionProfile,
+  type CardPose,
 } from '@/lib/shufflePhysics'
+
+const HERO_W = 298
+const HERO_H = (HERO_W * 1024) / 680
+const POSE_KEYS = ['x', 'y', 'z', 'rotateX', 'rotateY', 'rotateZ', 'scale'] as const
 
 type CardOrbitStageProps = {
   phase: ExperiencePhase
   selectedId: string | null
+  /** The enlarged card's face, so the showcase can take over from its exact position */
+  heroRef: RefObject<HTMLDivElement | null>
   onOrbitReady: () => void
+  onOrbitComplete: () => void
   onSelectComplete: () => void
   onRevealComplete: () => void
+}
+
+/** Where the chosen card was in the pack when it was picked, relative to stage center */
+type HeroOrigin = {
+  x: number
+  y: number
+  scale: number
+  rotateX: number
+  rotateY: number
+  rotateZ: number
+}
+
+type CardState = { pose: CardPose; vel: CardPose }
+
+function poseTransform(p: CardPose) {
+  return `perspective(1400px) translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, ${p.z.toFixed(2)}px) scale(${p.scale.toFixed(4)}) rotateX(${p.rotateX.toFixed(2)}deg) rotateY(${p.rotateY.toFixed(2)}deg) rotateZ(${p.rotateZ.toFixed(2)}deg)`
+}
+
+function mixPose(a: CardPose, b: CardPose, t: number): CardPose {
+  const out = { ...a }
+  for (const k of POSE_KEYS) out[k] = a[k] + (b[k] - a[k]) * t
+  return out
+}
+
+/** Quintic ease: zero velocity and acceleration at both ends */
+function smoother(t: number) {
+  const c = Math.min(1, Math.max(0, t))
+  return c * c * c * (c * (c * 6 - 15) + 10)
+}
+
+/** Fixed small steps, so the springs feel the same at 60Hz, 120Hz or after a slow frame */
+function followPose(state: CardState, target: CardPose, dt: number, stiff: number, damp: number) {
+  const steps = Math.max(1, Math.ceil(dt * 120))
+  const h = dt / steps
+  for (let n = 0; n < steps; n++) {
+    for (const k of POSE_KEYS) {
+      const r = springStep(state.pose[k], state.vel[k], target[k], h, stiff, damp)
+      state.pose[k] = r.pos
+      state.vel[k] = r.vel
+    }
+  }
 }
 
 export function CardOrbitStage({
   phase,
   selectedId,
+  heroRef,
   onOrbitReady,
+  onOrbitComplete,
   onSelectComplete,
   onRevealComplete,
 }: CardOrbitStageProps) {
-  const angle = useMotionValue(0)
-  const energyMv = useMotionValue(0)
-  const timeMv = useMotionValue(0)
-
-  const camX = useSpring(0, { stiffness: 36, damping: 20, mass: 1.1 })
-  const camY = useSpring(0, { stiffness: 36, damping: 20, mass: 1.1 })
-  const camScale = useSpring(1, { stiffness: 48, damping: 22, mass: 1 })
-
-  const speed = useRef(0)
-  const raf = useRef(0)
-  const selectFired = useRef(false)
-  const revealFired = useRef(false)
-  const runSeed = useRef(Math.floor(Math.random() * 800) + 1)
-
-  const profiles = useMemo(
-    () => createProfiles(CARDS.length, runSeed.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  const [profiles] = useState(() =>
+    createProfiles(CARDS.length, Math.floor(Math.random() * 800) + 1),
   )
+  const [heroOrigin, setHeroOrigin] = useState<HeroOrigin | null>(null)
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const packRef = useRef<HTMLDivElement>(null)
+  const cardEls = useRef<Array<HTMLDivElement | null>>([])
+  const latest = useRef({
+    selectedId,
+    onOrbitReady,
+    onOrbitComplete,
+    onSelectComplete,
+    onRevealComplete,
+  })
+
+  useEffect(() => {
+    latest.current = {
+      selectedId,
+      onOrbitReady,
+      onOrbitComplete,
+      onSelectComplete,
+      onRevealComplete,
+    }
+  })
 
   const selectedCard = CARDS.find((c) => c.id === selectedId) ?? null
-  const heroIndex = selectedId ? CARDS.findIndex((c) => c.id === selectedId) : null
-
-  const showOrbitCards =
-    phase === 'enter' || phase === 'orbit' || phase === 'select'
-  const showHero = phase === 'select' || phase === 'reveal'
+  const showOrbitCards = phase !== 'holographic'
+  const showHero = phase === 'select' || phase === 'reveal' || phase === 'holographic'
   const shuffling = phase === 'enter' || phase === 'orbit'
-  const showRays = showOrbitCards || showHero
-  // ShowcaseScreen owns rays/gradient during holographic to avoid stacking artifacts
 
+  /**
+   * One clock drives the whole sequence. Every card is written straight to the
+   * DOM once per frame, using only transforms, so nothing has to repaint.
+   */
   useEffect(() => {
-    if (phase !== 'enter') return
-    const t = window.setTimeout(onOrbitReady, SHUFFLE_TIMING.prepareMs)
-    return () => window.clearTimeout(t)
-  }, [onOrbitReady, phase])
+    const { stackHoldMs, wakeMs, prepareMs, orbitDurationMs, coastDecay, revealMs } =
+      SHUFFLE_TIMING
+    const states: CardState[] = profiles.map((profile) => ({
+      pose: seedDeckStart(profile),
+      vel: { x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0, scale: 0 },
+    }))
+    const ranks: number[] = []
 
-  useEffect(() => {
-    if (phase !== 'orbit' && phase !== 'select') return
-
-    let last = performance.now()
+    let step: 'enter' | 'orbit' | 'select' | 'reveal' = 'enter'
+    let raf = 0
+    let last = 0
     let elapsed = 0
-    selectFired.current = false
-    if (phase === 'orbit') speed.current = 0
+    let time = 0
+    let angle = 0
+    let speed = 0
+    let energy = 0
 
-    const tick = (now: number) => {
-      const frameMs = Math.min(32, Math.max(0, now - last))
-      const dt = frameMs / 16.67
-      const dtSec = frameMs / 1000
-      last = now
-
-      if (phase === 'orbit') {
-        elapsed += frameMs
-        const energy = spinEnergy(elapsed)
-        energyMv.set(energy)
-        timeMv.set(elapsed / 1000)
-        speed.current = ORBIT.cruiseSpeed * energy
-
-        // Barely-there camera — pack stays the focus
-        const t = elapsed / 1000
-        camX.set(Math.sin(t * 0.45) * 3.5 * energy)
-        camY.set(Math.cos(t * 0.35) * 2.2 * energy)
-        camScale.set(1 + energy * 0.012)
-      }
-
-      if (phase === 'select') {
-        speed.current *= Math.pow(SHUFFLE_TIMING.coastDecay, dt)
-        if (speed.current < 0.01) speed.current = 0
-        energyMv.set(energyMv.get() * 0.97)
-        timeMv.set(timeMv.get() + dtSec * 0.4)
-      }
-
-      if (speed.current > 0) {
-        angle.set(angle.get() + speed.current * dt * 0.065)
-      }
-
-      if (phase === 'select' && speed.current === 0 && !selectFired.current) {
-        selectFired.current = true
-        window.setTimeout(onSelectComplete, 10)
-      }
-
-      raf.current = requestAnimationFrame(tick)
+    const goTo = (next: typeof step) => {
+      step = next
+      elapsed = 0
     }
 
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current)
-  }, [angle, camScale, camX, camY, energyMv, onSelectComplete, phase, timeMv])
+    const captureHeroOrigin = () => {
+      const index = CARDS.findIndex((c) => c.id === latest.current.selectedId)
+      const el = cardEls.current[index]
+      const root = rootRef.current
+      if (!el || !root) return
+      const rootRect = root.getBoundingClientRect()
+      const rect = el.getBoundingClientRect()
+      const stageScale = rootRect.width / root.offsetWidth || 1
+      const { rotateX, rotateY, rotateZ } = states[index].pose
+      setHeroOrigin({
+        x: (rect.left + rect.width / 2 - rootRect.left - rootRect.width / 2) / stageScale,
+        y: (rect.top + rect.height / 2 - rootRect.top - rootRect.height / 2) / stageScale,
+        scale: rect.height / stageScale / HERO_H,
+        rotateX,
+        rotateY,
+        rotateZ,
+      })
+    }
 
-  useEffect(() => {
-    if (phase !== 'reveal' || revealFired.current) return
-    revealFired.current = true
-    const t = window.setTimeout(onRevealComplete, 650)
-    return () => window.clearTimeout(t)
-  }, [onRevealComplete, phase])
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick)
+      const ms = last ? Math.min(50, Math.max(0, now - last)) : 0
+      last = now
+      elapsed += ms
+      const dt = ms / 1000
+
+      if (step === 'enter' && elapsed >= prepareMs) {
+        goTo('orbit')
+        latest.current.onOrbitReady()
+      } else if (step === 'orbit' && elapsed >= orbitDurationMs) {
+        captureHeroOrigin()
+        goTo('select')
+        latest.current.onOrbitComplete()
+      } else if (step === 'select' && speed < 0.01) {
+        goTo('reveal')
+        latest.current.onSelectComplete()
+      } else if (step === 'reveal' && elapsed >= revealMs) {
+        cancelAnimationFrame(raf)
+        latest.current.onRevealComplete()
+        return
+      }
+
+      if (step === 'orbit') {
+        energy = spinEnergy(elapsed)
+        speed = ORBIT.cruiseSpeed * energy
+        time += dt
+      } else if (step !== 'enter') {
+        speed *= Math.pow(coastDecay, ms / 16.67)
+        energy *= Math.pow(0.97, ms / 16.67)
+        time += dt * 0.4
+      }
+      angle += (speed * 0.065 * ms) / 16.67
+
+      const wake = smoother((elapsed - stackHoldMs) / wakeMs)
+      const recede = step === 'select' ? smoother(elapsed / 500) : step === 'reveal' ? 1 : 0
+
+      states.forEach((state, i) => {
+        const profile = profiles[i]
+        if (step === 'enter') {
+          const ring = evaluateOrbitPose(profile, 0, 0.08, 0)
+          followPose(state, mixPose(evaluateDeckPose(profile), ring, wake), dt, 48, 13)
+        } else {
+          const pose = evaluateOrbitPose(profile, angle, energy, time)
+          // The rest of the pack drifts back while the chosen card comes forward
+          pose.x *= 1 + 0.15 * recede
+          pose.y *= 1 + 0.08 * recede
+          pose.z -= 90 * recede
+          pose.scale *= 1 - 0.22 * recede
+          followPose(state, pose, dt, 62, 13)
+        }
+        const el = cardEls.current[i]
+        if (el) el.style.transform = poseTransform(state.pose)
+      })
+
+      // Near cards paint over far ones; only touch the DOM when the order changes
+      states
+        .map((state, i) => ({ i, z: state.pose.z }))
+        .sort((a, b) => a.z - b.z)
+        .forEach(({ i }, rank) => {
+          const el = cardEls.current[i]
+          if (!el || ranks[i] === rank) return
+          ranks[i] = rank
+          el.style.zIndex = String(rank + 1)
+        })
+
+      // Barely-there camera — pack stays the focus
+      if (packRef.current) {
+        const cx = Math.sin(time * 0.45) * 3.5 * energy
+        const cy = Math.cos(time * 0.35) * 2.2 * energy
+        packRef.current.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0) scale(${(1 + energy * 0.012).toFixed(4)})`
+      }
+    }
+
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [profiles])
 
   const theme = selectedCard?.accent ?? '#d21b1c'
   const themeSecondary = selectedCard?.accentSecondary ?? theme
 
   return (
-    <div className="absolute inset-0 z-30 overflow-hidden">
+    <div ref={rootRef} className="absolute inset-0 z-30 overflow-hidden">
       <motion.div
         className="pointer-events-none absolute inset-0"
         animate={{
@@ -155,89 +265,68 @@ export function CardOrbitStage({
         }}
       />
 
+      {/* Rays: lowest layer on the stage, always behind every card */}
       <motion.div
-        className="pointer-events-none absolute left-1/2 top-1/2 z-[1] -translate-x-1/2 -translate-y-1/2"
-        style={{
-          width: 'max(180vmax, 160vh)',
-          height: 'max(180vmax, 160vh)',
-        }}
+        className="sunburst pointer-events-none absolute left-1/2 top-[46%] z-0 -translate-x-1/2 -translate-y-1/2"
+        style={{ willChange: 'transform, opacity' }}
         initial={{ opacity: 0, scale: 0.7 }}
         animate={{
-          opacity: showRays ? 1 : 0,
-          scale: phase === 'holographic' ? 1.08 : 1,
+          opacity: phase === 'holographic' ? 0.68 : shuffling ? 0.38 : 0.55,
+          scale: phase === 'holographic' ? 1.06 : 1,
         }}
         transition={appleSpring.gentle}
+        aria-hidden
       >
-        <motion.div
-          className="relative h-full w-full"
-          animate={{ rotate: showRays ? 360 : 0 }}
-          transition={{
-            rotate: {
-              duration: phase === 'holographic' ? 48 : 40,
-              ease: 'linear',
-              repeat: Infinity,
-            },
-          }}
-        >
+        <div className="sunburst__spin">
           <div
-            className="absolute inset-[-4%] rounded-full blur-2xl transition-[background] duration-700"
+            className="absolute inset-0"
             style={{
-              background: `radial-gradient(circle, ${theme}33 0%, transparent 62%)`,
-              opacity: phase === 'holographic' ? 0.45 : shuffling ? 0.3 : 0.4,
+              background: `radial-gradient(circle, ${theme}26 0%, transparent 62%)`,
             }}
           />
           <div
-            className="absolute inset-0 transition-[background,opacity] duration-700"
+            className="sunburst__rays absolute inset-0"
             style={{
-              background: `linear-gradient(180deg, ${theme} 0%, ${themeSecondary} 50%, ${theme} 100%)`,
-              opacity: phase === 'holographic' ? 0.55 : shuffling ? 0.38 : 0.55,
-              WebkitMaskImage: 'url(/assets/ui/sunburst.svg)',
-              maskImage: 'url(/assets/ui/sunburst.svg)',
-              WebkitMaskSize: 'cover',
-              maskSize: 'cover',
-              WebkitMaskRepeat: 'no-repeat',
-              maskRepeat: 'no-repeat',
-              WebkitMaskPosition: 'center',
-              maskPosition: 'center',
+              backgroundImage: `linear-gradient(180deg, ${theme} calc(50% - var(--ray-span)), ${themeSecondary} 50%, ${theme} calc(50% + var(--ray-span)))`,
             }}
           />
-        </motion.div>
+        </div>
       </motion.div>
 
       {/* Circular pack around shared center */}
-      <motion.div
-        className="absolute inset-0 flex items-center justify-center"
-        style={{
-          perspective: 1500,
-          perspectiveOrigin: '50% 46%',
-          x: camX,
-          y: camY,
-          scale: camScale,
-        }}
-      >
-        {showOrbitCards &&
-          CARDS.map((card, i) => {
-            if (selectedId === card.id && phase === 'select') return null
-            return (
-              <OrbitCard
-                key={card.id}
-                card={card}
-                profile={profiles[i]}
-                angle={angle}
-                energyMv={energyMv}
-                timeMv={timeMv}
-                phase={phase}
-                heroIndex={heroIndex}
-              />
-            )
-          })}
-      </motion.div>
+      {showOrbitCards && (
+        <div
+          ref={packRef}
+          className="absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-300 ease-out"
+          style={{
+            perspective: 1500,
+            perspectiveOrigin: '50% 46%',
+            opacity: phase === 'reveal' ? 0 : 1,
+            willChange: 'transform, opacity',
+          }}
+        >
+          {CARDS.map((card, i) => (
+            <OrbitCard
+              key={card.id}
+              card={card}
+              profile={profiles[i]}
+              hidden={showHero && card.id === selectedId}
+              setEl={(el) => {
+                cardEls.current[i] = el
+              }}
+            />
+          ))}
+        </div>
+      )}
 
-      <AnimatePresence mode="sync">
-        {showHero && selectedCard && (
-          <HeroReveal key={selectedCard.id} card={selectedCard} phase={phase} />
-        )}
-      </AnimatePresence>
+      {showHero && selectedCard && heroOrigin && (
+        <HeroReveal
+          card={selectedCard}
+          phase={phase}
+          origin={heroOrigin}
+          faceRef={heroRef}
+        />
+      )}
 
       <AnimatePresence>
         {phase === 'reveal' && selectedCard && (
@@ -278,406 +367,176 @@ export function CardOrbitStage({
 function HeroReveal({
   card,
   phase,
+  origin,
+  faceRef,
 }: {
   card: SpiderCard
   phase: ExperiencePhase
+  origin: HeroOrigin
+  faceRef: RefObject<HTMLDivElement | null>
 }) {
   const isSelect = phase === 'select'
   const isReveal = phase === 'reveal'
 
+  const x = useMotionValue(origin.x)
+  const y = useMotionValue(origin.y)
+  const scale = useMotionValue(origin.scale)
+  const rotateX = useMotionValue(origin.rotateX)
+  const rotateY = useMotionValue(origin.rotateY)
+  const rotateZ = useMotionValue(origin.rotateZ)
+
+  // Springs on motion values keep their velocity, so select flows into reveal
+  useEffect(() => {
+    if (!isSelect && !isReveal) return
+    const spring = isSelect
+      ? { type: 'spring' as const, stiffness: 95, damping: 18 }
+      : { type: 'spring' as const, stiffness: 190, damping: 19 }
+    const controls = [
+      animate(x, 0, spring),
+      animate(y, isSelect ? 10 : 0, spring),
+      animate(scale, isSelect ? 0.92 : 1.05, isSelect ? spring : { ...spring, velocity: 3.2 }),
+      animate(rotateX, isSelect ? 4 : 0, spring),
+      animate(rotateY, isSelect ? -8 : 0, spring),
+      animate(rotateZ, 0, spring),
+    ]
+    return () => controls.forEach((c) => c.stop())
+  }, [isReveal, isSelect, rotateX, rotateY, rotateZ, scale, x, y])
+
   return (
-    <motion.div
-      className="absolute inset-x-0 z-40 flex min-h-0 items-center justify-center px-3 py-1"
-      initial={{ opacity: 0, top: 0, bottom: 0 }}
-      animate={{ opacity: 1, top: 0, bottom: 0 }}
-      transition={{
-        opacity: { duration: 0.25, ease: appleEase, type: 'tween' },
-      }}
+    <div
+      className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center"
       style={{ perspective: 1600 }}
     >
       <motion.div
-        className="pointer-events-none absolute inset-0"
-        animate={{
-          opacity: isSelect ? 0.2 : isReveal ? 0.4 : 0.12,
+        className="absolute inset-0"
+        style={{
           background:
             'radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(0,0,0,0.55) 85%)',
         }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: isSelect ? 0.2 : isReveal ? 0.4 : 0 }}
         transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
       />
 
       <motion.div
-        className="relative flex h-full max-h-full min-h-0 w-full items-center justify-center"
-        style={{ transformStyle: 'preserve-3d', containerType: 'size' }}
-        initial={{
-          scale: 0.55,
-          y: 48,
-          rotateY: -22,
-          rotateX: 8,
-          opacity: 0,
-          filter: 'blur(8px)',
+        className="relative shrink-0"
+        style={{
+          width: HERO_W,
+          height: HERO_H,
+          x,
+          y,
+          scale,
+          rotateX,
+          rotateY,
+          rotateZ,
+          willChange: 'transform',
         }}
-        animate={
-          isSelect
-            ? {
-                scale: 0.92,
-                y: 10,
-                rotateY: -8,
-                rotateX: 4,
-                opacity: 1,
-                filter: 'blur(0px)',
-              }
-            : isReveal
-              ? {
-                  scale: [0.95, 1.35, 1.05],
-                  y: [10, -12, 0],
-                  rotateY: [-8, 6, 0],
-                  rotateX: [4, -2, 0],
-                  opacity: 1,
-                  filter: 'blur(0px)',
-                }
-              : {
-                  scale: 1,
-                  y: 0,
-                  rotateY: 0,
-                  rotateX: 0,
-                  opacity: 1,
-                  filter: 'blur(0px)',
-                }
-        }
-        transition={
-          isReveal
-            ? {
-                type: 'tween',
-                duration: 0.65,
-                times: [0, 0.42, 1],
-                ease: [0.16, 1, 0.3, 1],
-              }
-            : {
-                ...appleSpring.settle,
-                opacity: { duration: 0.3, ease: appleEase, type: 'tween' },
-                filter: { duration: 0.35, ease: appleEase, type: 'tween' },
-              }
-        }
       >
         <motion.div
-          className="absolute -inset-14 rounded-[48px] blur-3xl"
-          style={{ background: card.accent }}
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{
-            opacity: isSelect ? 0.22 : 0.4,
-            scale: isReveal ? 1.1 : 1,
+          className="absolute -inset-24"
+          style={{
+            background: `radial-gradient(closest-side, ${card.accent} 0%, ${card.accent}88 45%, transparent 100%)`,
+            willChange: 'opacity',
           }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: isSelect ? 0.22 : isReveal ? 0.4 : 0 }}
           transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
         />
 
         <motion.div
-          className="pointer-events-none absolute left-1/2 top-1/2 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+          className="absolute left-1/2 top-1/2 h-[120%] w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full"
           style={{
             background: `conic-gradient(from 0deg, transparent, ${card.accent}88, transparent 40%, ${card.accent}55, transparent 70%)`,
             maskImage:
               'radial-gradient(circle, transparent 58%, #000 62%, #000 68%, transparent 72%)',
             WebkitMaskImage:
               'radial-gradient(circle, transparent 58%, #000 62%, #000 68%, transparent 72%)',
+            willChange: 'transform, opacity',
           }}
           initial={{ opacity: 0, rotate: 0, scale: 0.7 }}
           animate={{
             opacity: isSelect ? 0.4 : isReveal ? 0.7 : 0,
-            rotate: isReveal ? 220 : isSelect ? 40 : 0,
-            scale: isReveal ? 1.15 : 1,
+            rotate: isSelect ? 40 : 220,
+            scale: isSelect ? 1 : 1.15,
           }}
           transition={
-            isReveal
-              ? { duration: 0.65, ease: appleEase, type: 'tween' }
-              : appleSpring.soft
+            isSelect ? appleSpring.soft : { duration: 0.65, ease: appleEase, type: 'tween' }
           }
         />
 
+        {/* The showcase card takes over from this exact spot, so hide rather than fade */}
         <div
-          className="relative shrink-0 overflow-hidden rounded-[16px]"
+          ref={faceRef}
+          className="absolute inset-0 overflow-hidden rounded-[16px]"
           style={{
-            width: 292 * 1.02,
-            height: 'auto',
-            aspectRatio: '680 / 1024',
             boxShadow: `0 32px 70px rgba(0,0,0,0.55), 0 0 60px ${card.accent}88`,
-            transition: 'width 0.65s cubic-bezier(0.32, 0.72, 0, 1)',
+            visibility: isSelect || isReveal ? 'visible' : 'hidden',
           }}
         >
-          <motion.div
-            className="absolute inset-0 overflow-hidden rounded-[16px]"
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, ease: appleEase, type: 'tween' }}
-          >
-            <Image
-              src={card.src}
-              alt={card.name}
-              fill
-              className="object-cover"
-              sizes="320px"
-              priority
-              draggable={false}
+          <Image
+            src={card.src}
+            alt={card.name}
+            fill
+            className="object-cover"
+            sizes="320px"
+            priority
+            decoding="sync"
+            draggable={false}
+          />
+          {isReveal && (
+            <motion.div
+              className="absolute inset-0"
+              initial={{ x: '-120%', opacity: 0 }}
+              animate={{ x: '120%', opacity: [0, 0.75, 0] }}
+              transition={{ duration: 0.55, ease: appleEase, type: 'tween' }}
+              style={{
+                background:
+                  'linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.55) 48%, rgba(180,220,255,0.35) 52%, transparent 70%)',
+                willChange: 'transform, opacity',
+              }}
             />
-            <AnimatePresence>
-              {isReveal && (
-                <motion.div
-                  className="pointer-events-none absolute inset-0"
-                  initial={{ x: '-120%', opacity: 0 }}
-                  animate={{ x: '120%', opacity: [0, 0.75, 0] }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.55, ease: appleEase, type: 'tween' }}
-                  style={{
-                    background:
-                      'linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.55) 48%, rgba(180,220,255,0.35) 52%, transparent 70%)',
-                    mixBlendMode: 'screen',
-                  }}
-                />
-              )}
-            </AnimatePresence>
-          </motion.div>
+          )}
         </div>
       </motion.div>
-    </motion.div>
+    </div>
   )
-}
-
-type OrbitCardProps = {
-  card: SpiderCard
-  profile: CardMotionProfile
-  angle: MotionValue<number>
-  energyMv: MotionValue<number>
-  timeMv: MotionValue<number>
-  phase: ExperiencePhase
-  heroIndex: number | null
 }
 
 function OrbitCard({
   card,
   profile,
-  angle,
-  energyMv,
-  timeMv,
-  phase,
-  heroIndex,
-}: OrbitCardProps) {
-  const startPose = useMemo(() => seedDeckStart(profile), [profile])
-
-  const x = useMotionValue(startPose.x)
-  const y = useMotionValue(startPose.y)
-  const z = useMotionValue(startPose.z)
-  const rotateX = useMotionValue(startPose.rotateX)
-  const rotateY = useMotionValue(startPose.rotateY)
-  const rotateZ = useMotionValue(startPose.rotateZ)
-  const scale = useMotionValue(startPose.scale)
-  const opacity = useMotionValue(startPose.opacity)
-  const blurAmt = useMotionValue(0)
-  const sheenX = useMotionValue(45)
-  const shadowY = useMotionValue(16)
-  const shadowBlur = useMotionValue(24)
-  const shadowAlpha = useMotionValue(0.4)
-  const sortZ = useMotionValue(200 + startPose.z)
-
-  const filter = useMotionTemplate`blur(${blurAmt}px)`
-  const shadow = useMotionTemplate`0 ${shadowY}px ${shadowBlur}px rgba(0,0,0,${shadowAlpha})`
-  const sheen = useMotionTemplate`linear-gradient(118deg, transparent 34%, rgba(255,255,255,0.2) ${sheenX}%, transparent 68%)`
-  const contactBlur = useMotionTemplate`blur(${shadowBlur}px)`
-
-  const state = useRef({
-    x: startPose.x,
-    y: startPose.y,
-    z: startPose.z,
-    rx: startPose.rotateX,
-    ry: startPose.rotateY,
-    rz: startPose.rotateZ,
-    s: startPose.scale,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    vrx: 0,
-    vry: 0,
-    vrz: 0,
-    vs: 0,
-    last: performance.now(),
-  })
-
-  const follow = (
-    pose: ReturnType<typeof evaluateOrbitPose>,
-    stiff: number,
-    damp: number,
-  ) => {
-    const st = state.current
-    const now = performance.now()
-    const dt = Math.min(0.033, (now - st.last) / 1000)
-    st.last = now
-
-    const step = (
-      key: 'x' | 'y' | 'z',
-      vKey: 'vx' | 'vy' | 'vz',
-      target: number,
-    ) => {
-      const r = springStep(st[key], st[vKey], target, dt, stiff, damp)
-      st[key] = r.pos
-      st[vKey] = r.vel
-    }
-
-    step('x', 'vx', pose.x)
-    step('y', 'vy', pose.y)
-    step('z', 'vz', pose.z)
-
-    let r = springStep(st.rx, st.vrx, pose.rotateX, dt, stiff * 0.9, damp)
-    st.rx = r.pos
-    st.vrx = r.vel
-    r = springStep(st.ry, st.vry, pose.rotateY, dt, stiff * 0.9, damp)
-    st.ry = r.pos
-    st.vry = r.vel
-    r = springStep(st.rz, st.vrz, pose.rotateZ, dt, stiff * 0.95, damp)
-    st.rz = r.pos
-    st.vrz = r.vel
-    r = springStep(st.s, st.vs, pose.scale, dt, stiff, damp)
-    st.s = r.pos
-    st.vs = r.vel
-
-    x.jump(st.x)
-    y.jump(st.y)
-    z.jump(st.z)
-    rotateX.jump(st.rx)
-    rotateY.jump(st.ry)
-    rotateZ.jump(st.rz)
-    scale.jump(st.s)
-    opacity.jump(pose.opacity)
-    blurAmt.jump(pose.blur)
-    // Paint order tracks camera depth so large/near cards stay in front
-    sortZ.jump(Math.round(200 + st.z))
-
-    sheenX.jump(48 + st.ry * 0.4)
-    const depth = Math.max(-1, Math.min(1, st.z / 140))
-    shadowY.jump(12 + (1 - depth) * 14)
-    shadowBlur.jump(18 + (1 - depth) * 16)
-    shadowAlpha.jump(0.32 + (1 - depth) * 0.2)
-  }
-
-  // Enter: compact deck → hold → wake into orbital ring (shuffle itself unchanged)
-  useEffect(() => {
-    if (phase !== 'enter') return
-
-    const deck = evaluateDeckPose(profile)
-    const ring = evaluateOrbitPose(profile, 0, 0.08, 0)
-    let alive = true
-    let raf = 0
-    const start = performance.now()
-    const { stackHoldMs, wakeMs, prepareMs } = SHUFFLE_TIMING
-
-    // Fade in quickly onto the stacked deck
-    opacity.set(1)
-
-    const tick = (now: number) => {
-      if (!alive) return
-      const elapsed = now - start
-
-      if (elapsed < stackHoldMs) {
-        // Settle into compact magical deck
-        follow(deck, 48, 14)
-      } else if (elapsed < stackHoldMs + wakeMs) {
-        // Wake up — spread from stack into ring slots
-        const t = (elapsed - stackHoldMs) / wakeMs
-        const ease = t * t * t * (t * (t * 6 - 15) + 10)
-        const blended = {
-          x: deck.x + (ring.x - deck.x) * ease,
-          y: deck.y + (ring.y - deck.y) * ease,
-          z: deck.z + (ring.z - deck.z) * ease,
-          rotateX: deck.rotateX + (ring.rotateX - deck.rotateX) * ease,
-          rotateY: deck.rotateY + (ring.rotateY - deck.rotateY) * ease,
-          rotateZ: deck.rotateZ + (ring.rotateZ - deck.rotateZ) * ease,
-          scale: deck.scale + (ring.scale - deck.scale) * ease,
-          opacity: 1,
-          blur: 0,
-        }
-        // Slightly softer spring so wake feels thrown, not snapped
-        follow(blended, 40 + ease * 12, 11)
-      } else {
-        follow(ring, 46, 12)
-      }
-
-      if (elapsed < prepareMs + 80) {
-        raf = requestAnimationFrame(tick)
-      }
-    }
-    raf = requestAnimationFrame(tick)
-    return () => {
-      alive = false
-      cancelAnimationFrame(raf)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, profile])
-
-  // Orbit / select: follow the circular pack
-  useEffect(() => {
-    if (phase !== 'orbit' && phase !== 'select') return
-    opacity.set(1)
-
-    const stiff = phase === 'select' ? 68 : 62
-    const damp = phase === 'select' ? 14.5 : 12.5
-    const dimOthers = phase === 'select' && heroIndex != null && profile.index !== heroIndex
-
-    const apply = () => {
-      let pose = evaluateOrbitPose(profile, angle.get(), energyMv.get(), timeMv.get())
-      if (dimOthers) {
-        pose = {
-          ...pose,
-          x: pose.x * 1.15,
-          y: pose.y * 1.08,
-          z: pose.z - 90,
-          scale: pose.scale * 0.78,
-          opacity: 1,
-          blur: 0,
-        }
-      }
-      follow(pose, stiff, damp)
-    }
-
-    apply()
-    const unsubA = angle.on('change', apply)
-    const unsubE = energyMv.on('change', apply)
-    return () => {
-      unsubA()
-      unsubE()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [angle, energyMv, heroIndex, phase, profile, timeMv])
-
-  useEffect(() => {
-    if (phase !== 'reveal' && phase !== 'holographic') return
-    opacity.set(0)
-    blurAmt.set(8)
-  }, [blurAmt, opacity, phase])
+  hidden,
+  setEl,
+}: {
+  card: SpiderCard
+  profile: CardMotionProfile
+  hidden: boolean
+  setEl: (el: HTMLDivElement | null) => void
+}) {
+  // Starting pose only — the stage loop owns transform and z-index after mount
+  const [initialTransform] = useState(() => poseTransform(seedDeckStart(profile)))
 
   return (
-    <motion.div
+    <div
+      ref={setEl}
       className="absolute will-change-transform"
       style={{
         width: CARD_W,
         height: CARD_H,
-        x,
-        y,
-        z,
-        rotateX,
-        rotateY,
-        rotateZ,
-        scale,
-        opacity,
-        filter,
-        transformStyle: 'preserve-3d',
-        transformPerspective: 1400,
-        zIndex: sortZ,
+        transform: initialTransform,
+        visibility: hidden ? 'hidden' : 'visible',
       }}
     >
-      <motion.div
-        className="pointer-events-none absolute left-1/2 top-[94%] h-[16%] w-[72%] -translate-x-1/2 rounded-[50%] bg-black"
-        style={{ filter: contactBlur, opacity: shadowAlpha, y: 2 }}
+      <div
+        className="pointer-events-none absolute left-1/2 top-[86%] h-[32%] w-[110%] -translate-x-1/2"
+        style={{
+          background: 'radial-gradient(closest-side, rgba(0,0,0,0.55) 0%, transparent 100%)',
+        }}
         aria-hidden
       />
-
-      <motion.div
-        className="relative h-full w-full overflow-hidden rounded-[10px]"
-        style={{ boxShadow: shadow }}
+      <div
+        className="relative h-full w-full overflow-hidden rounded-[10px] bg-[#0b0b0d]"
+        style={{ boxShadow: '0 18px 26px rgba(0,0,0,0.42)' }}
       >
         <Image
           src={card.src}
@@ -685,13 +544,18 @@ function OrbitCard({
           fill
           className="object-cover"
           sizes="140px"
+          loading="eager"
+          decoding="sync"
           draggable={false}
         />
-        <motion.div
-          className="pointer-events-none absolute inset-0 mix-blend-screen"
-          style={{ background: sheen, opacity: 0.4 }}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(118deg, transparent 34%, rgba(255,255,255,0.08) 48%, transparent 68%)',
+          }}
         />
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   )
 }

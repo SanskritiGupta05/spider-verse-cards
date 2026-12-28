@@ -18,6 +18,8 @@ export const SHUFFLE_TIMING = {
   slowAfter: 0.55,
   /** Soft coast after select begins */
   coastDecay: 0.94,
+  /** Big card pops forward before the showcase takes over */
+  revealMs: 700,
 } as const
 
 export const CARD_W = 118
@@ -77,8 +79,6 @@ export type CardPose = {
   rotateY: number
   rotateZ: number
   scale: number
-  opacity: number
-  blur: number
 }
 
 function hash(i: number, salt: number) {
@@ -140,8 +140,6 @@ export function evaluateDeckPose(profile: CardMotionProfile): CardPose {
       rotateY: -5,
       rotateZ: -2.5,
       scale: 0.9,
-      opacity: 1,
-      blur: 0,
     }
   }
 
@@ -153,7 +151,7 @@ export function evaluateDeckPose(profile: CardMotionProfile): CardPose {
       { x: -6, y: -14, z: 2, rotateY: 8, rotateZ: -5, rotateX: 6, scale: 0.83 },
     ]
     const p = peeks[rank - 1]
-    return { ...p, opacity: 1, blur: 0 }
+    return p
   }
 
   // Remaining — subtle behind, only edges/corners read
@@ -167,8 +165,6 @@ export function evaluateDeckPose(profile: CardMotionProfile): CardPose {
     rotateY: side * (22 + back * 6),
     rotateZ: side * (4 + back),
     scale: 0.78 - back * 0.02,
-    opacity: 1,
-    blur: 0,
   }
 }
 
@@ -251,9 +247,6 @@ export function evaluateOrbitPose(
   const weaveNudge = Math.max(-0.04, Math.min(0.04, weave / 700))
   const finalScale = ls.back + (ls.front - ls.back) * depth01 + weaveNudge
 
-  const opacity = z < -110 ? 0.94 : 1
-  const blur = energy > 0.85 && Math.abs(cosT) > 0.72 ? 0.6 : 0
-
   return {
     x,
     y,
@@ -262,8 +255,6 @@ export function evaluateOrbitPose(
     rotateY,
     rotateZ,
     scale: finalScale,
-    opacity,
-    blur,
   }
 }
 

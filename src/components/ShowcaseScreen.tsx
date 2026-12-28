@@ -1,26 +1,52 @@
 'use client'
 
 import { motion } from 'framer-motion'
+import Image from 'next/image'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import type { SpiderCard } from '@/data/cards'
 import { HolographicCard } from './HolographicCard'
 
 type ShowcaseScreenProps = {
   card: SpiderCard
+  /** The big card from the reveal, still in place when this screen mounts */
+  heroRef: RefObject<HTMLDivElement | null>
   onRevealAgain: () => void
 }
 
-export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
+export function ShowcaseScreen({ card, heroRef, onRevealAgain }: ShowcaseScreenProps) {
   const secondary = card.accentSecondary ?? card.accent
+  const cardRef = useRef<HTMLDivElement>(null)
+
+  // Start exactly where the reveal left the card, then glide into place
+  useLayoutEffect(() => {
+    const el = cardRef.current
+    const hero = heroRef.current
+    if (!el || !hero) return
+    const from = hero.getBoundingClientRect()
+    const to = el.getBoundingClientRect()
+    const stageScale = to.width / el.offsetWidth || 1
+    const dx = (from.left + from.width / 2 - to.left - to.width / 2) / stageScale
+    const dy = (from.top + from.height / 2 - to.top - to.height / 2) / stageScale
+    const glide = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` },
+        { transform: 'none' },
+      ],
+      { duration: 650, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+    )
+    return () => glide.cancel()
+  }, [heroRef])
 
   return (
-    <motion.div
-      className="showcase-screen absolute inset-0 z-50"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
-    >
-      {/* Showcase atmosphere: soft accent wash + rotating sunburst rays */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+    <div className="showcase-screen absolute inset-0 z-50">
+      {/* Soft accent wash. The rays belong to CardOrbitStage, behind this screen */}
+      <motion.div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+        aria-hidden
+      >
         <div
           className="absolute inset-0"
           style={{
@@ -32,49 +58,11 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
           }}
         />
 
-        <motion.div
-          className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2"
-          style={{
-            width: 'max(180vmax, 160vh)',
-            height: 'max(180vmax, 160vh)',
-          }}
-          initial={{ opacity: 0, scale: 0.92 }}
-          animate={{ opacity: 1, scale: 1.06, rotate: 360 }}
-          transition={{
-            opacity: { duration: 0.45 },
-            scale: { duration: 0.8, ease: [0.32, 0.72, 0, 1] },
-            rotate: { duration: 48, ease: 'linear', repeat: Infinity },
-          }}
-        >
-          <div
-            className="absolute inset-[-4%] rounded-full blur-2xl"
-            style={{
-              background: `radial-gradient(circle, ${card.accent}40 0%, transparent 62%)`,
-              opacity: 0.4,
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `linear-gradient(180deg, ${card.accent} 0%, ${secondary} 50%, ${card.accent} 100%)`,
-              opacity: 0.68,
-              WebkitMaskImage: 'url(/assets/ui/sunburst.svg)',
-              maskImage: 'url(/assets/ui/sunburst.svg)',
-              WebkitMaskSize: 'cover',
-              maskSize: 'cover',
-              WebkitMaskRepeat: 'no-repeat',
-              maskRepeat: 'no-repeat',
-              WebkitMaskPosition: 'center',
-              maskPosition: 'center',
-            }}
-          />
-        </motion.div>
-
         <div
           className="absolute left-1/2 top-[44%] h-[min(48vh,380px)] w-[min(62vw,240px)] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
           style={{ background: card.accent, opacity: 0.2 }}
         />
-      </div>
+      </motion.div>
 
       <header className="showcase-screen__header relative z-10 shrink-0">
         <motion.h1
@@ -102,14 +90,19 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
       </header>
 
       <div className="showcase-screen__card relative z-10">
-        <motion.div
-          className="showcase-card-wrap"
-          initial={{ opacity: 0, scale: 0.94, y: 8 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ delay: 0.12, duration: 0.55, ease: [0.32, 0.72, 0, 1] }}
-        >
+        <div ref={cardRef} className="showcase-card-wrap">
           <HolographicCard card={card} interactive fillParent className="absolute inset-0" />
-        </motion.div>
+          {/* Plain face on top, fading away so the foil effects ease in */}
+          <motion.div
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[16px]"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: 'easeInOut' }}
+            aria-hidden
+          >
+            <Image src={card.src} alt="" fill className="object-cover" sizes="336px" priority decoding="sync" />
+          </motion.div>
+        </div>
       </div>
 
       <footer className="showcase-screen__footer relative z-10 shrink-0">
@@ -151,6 +144,6 @@ export function ShowcaseScreen({ card, onRevealAgain }: ShowcaseScreenProps) {
           Reveal Again
         </motion.button>
       </footer>
-    </motion.div>
+    </div>
   )
 }
