@@ -56,6 +56,7 @@ export function Atmosphere({
         className="absolute left-1/2 top-[42%] h-[42vmin] w-[42vmin] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
         style={{
           background: `radial-gradient(circle, ${tint} 0%, ${secondary}66 55%, transparent 72%)`,
+          willChange: 'transform, opacity',
         }}
         animate={{
           opacity: intensify ? [0.14, 0.24, 0.14] : [0.08, 0.14, 0.08],

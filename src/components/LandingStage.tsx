@@ -18,9 +18,11 @@ const FRAME_H = 844
 type LandingStageProps = {
   onReveal: () => void
   exiting: boolean
+  /** Ease back in when returning from a reveal */
+  fadeIn?: boolean
 }
 
-export function LandingStage({ onReveal, exiting }: LandingStageProps) {
+export function LandingStage({ onReveal, exiting, fadeIn = false }: LandingStageProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
   const [inPhoneStage, setInPhoneStage] = useState(false)
@@ -74,13 +76,9 @@ export function LandingStage({ onReveal, exiting }: LandingStageProps) {
         inPhoneStage ? '' : 'flex items-center justify-center'
       }`}
       onPointerMove={onMove}
-      initial={{ opacity: 1 }}
-      animate={
-        exiting
-          ? { opacity: 0, scale: 1.08, filter: 'blur(12px)' }
-          : { opacity: 1, scale: 1, filter: 'blur(0px)' }
-      }
-      transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: fadeIn ? 0 : 1 }}
+      animate={exiting ? { opacity: 0, scale: 1.08 } : { opacity: 1, scale: 1 }}
+      transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
     >
       <div
         className={`overflow-hidden ${inPhoneStage ? 'relative h-full w-full' : 'relative shrink-0'}`}

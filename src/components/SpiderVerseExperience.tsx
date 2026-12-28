@@ -1,13 +1,12 @@
 'use client'
 
 import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CARDS, type ExperiencePhase } from '@/data/cards'
 import { Atmosphere } from './effects/Atmosphere'
 import { LandingStage } from './LandingStage'
 import { CardOrbitStage } from './CardOrbitStage'
 import { ShowcaseScreen } from './ShowcaseScreen'
-import { SHUFFLE_TIMING } from '@/lib/shufflePhysics'
 
 function pickRandomCardId() {
   return CARDS[Math.floor(Math.random() * CARDS.length)].id
@@ -17,6 +16,23 @@ export function SpiderVerseExperience() {
   const [phase, setPhase] = useState<ExperiencePhase>('landing')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [landingExit, setLandingExit] = useState(false)
+  const [replay, setReplay] = useState(false)
+  const heroRef = useRef<HTMLDivElement>(null)
+  // Held so the browser keeps the decoded artwork around
+  const preloaded = useRef<HTMLImageElement[]>([])
+
+  // Download and decode the cards while the landing is idle, so the shuffle doesn't hitch
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      preloaded.current = CARDS.map((card) => {
+        const img = new window.Image()
+        img.src = card.src
+        img.decode().catch(() => {})
+        return img
+      })
+    }, 600)
+    return () => window.clearTimeout(t)
+  }, [])
 
   const selected = CARDS.find((c) => c.id === selectedId) ?? null
 
@@ -35,9 +51,10 @@ export function SpiderVerseExperience() {
     const id = pickRandomCardId()
     setSelectedId(id)
     setPhase('orbit')
-    window.setTimeout(() => {
-      setPhase('select')
-    }, SHUFFLE_TIMING.orbitDurationMs)
+  }, [])
+
+  const onOrbitComplete = useCallback(() => {
+    setPhase('select')
   }, [])
 
   const onSelectComplete = useCallback(() => {
@@ -51,6 +68,7 @@ export function SpiderVerseExperience() {
   const revealAgain = useCallback(() => {
     setSelectedId(null)
     setLandingExit(false)
+    setReplay(true)
     setPhase('landing')
   }, [])
 
@@ -76,30 +94,31 @@ export function SpiderVerseExperience() {
             className="pointer-events-none absolute inset-0 z-40"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, transition: { duration: 0.4, ease: 'easeInOut' } }}
+            transition={{ duration: 0.25 }}
           >
             <motion.div
-              className="absolute left-1/2 top-1/2 h-[20px] w-[20px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d21b1c]"
-              initial={{ scale: 0.2, opacity: 0.8 }}
-              animate={{ scale: 80, opacity: [0.7, 0.35, 0] }}
-              transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1], type: 'tween' }}
+              className="absolute left-1/2 top-1/2 h-[900px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+              initial={{ scale: 0.03, opacity: 0.8 }}
+              animate={{ scale: 1.8, opacity: 0 }}
+              transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1], type: 'tween' }}
               style={{
-                boxShadow: '0 0 80px 40px rgba(210,27,28,0.45)',
+                background:
+                  'radial-gradient(closest-side, #d21b1c 0%, #d21b1c 60%, transparent 100%)',
+                willChange: 'transform, opacity',
               }}
             />
             <motion.div
               className="absolute inset-0 bg-black"
               initial={{ opacity: 0 }}
-              animate={{ opacity: [0, 0.55, 0.85] }}
-              transition={{ duration: 0.7, type: 'tween' }}
+              animate={{ opacity: 0.85 }}
+              transition={{ duration: 0.5, ease: 'easeInOut', type: 'tween' }}
             />
             <div
               className="absolute inset-0"
               style={{
                 background:
                   'radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.7) 55%, #000 100%)',
-                backdropFilter: 'blur(8px)',
               }}
             />
           </motion.div>
@@ -107,21 +126,23 @@ export function SpiderVerseExperience() {
       </AnimatePresence>
 
       {(phase === 'landing' || phase === 'transition') && (
-        <LandingStage onReveal={beginReveal} exiting={landingExit} />
+        <LandingStage onReveal={beginReveal} exiting={landingExit} fadeIn={replay} />
       )}
 
       {showCards && (
         <CardOrbitStage
           phase={phase}
           selectedId={selectedId}
+          heroRef={heroRef}
           onOrbitReady={onOrbitReady}
+          onOrbitComplete={onOrbitComplete}
           onSelectComplete={onSelectComplete}
           onRevealComplete={onRevealComplete}
         />
       )}
 
       {phase === 'holographic' && selected && (
-        <ShowcaseScreen card={selected} onRevealAgain={revealAgain} />
+        <ShowcaseScreen card={selected} heroRef={heroRef} onRevealAgain={revealAgain} />
       )}
     </main>
   )
